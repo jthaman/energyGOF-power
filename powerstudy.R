@@ -1,28 +1,57 @@
 devtools::load_all('~/projects/energyGOF')
 library(data.table)
-library(tidyr)
+library(goftest)
+library(vsgoftest)
 
 design <- list(
     Normal = list(
-        name = "Normal",
-        type = "Real",
-        null = normal_dist(0, 1),
+        name = "normal",
+        type = "real",
+        nulld = normal_dist(0, 1),
         sampler = "rnorm",
-        par = expand.grid(mean = seq(-5, 5, 3),
-                          sd = seq(1, 5, 1))
+        densfun = "dnorm",
+        cdf = "pnorm",
+        par = expand.grid(
+            n = seq(10, 100, 10)
+            mean = seq(-5, 5, 2),
+            sd = seq(1, 5, 1))
     ),
     Cauchy = list(
-        name = "Cauchy",
-        type = "Real",
+        name = "cauchy",
+        type = "real",
+        nulld = NULL,
         sampler = "rcauchy",
-        null = NULL,
-        par = expand.grid(location = seq(-5, 5, 3),
-                          scale = seq(1, 5, 1))
+        densfun = "dcauchy",
+        cdf = "pcauchy",
+        par = expand.grid(
+            n = seq(10, 100, 10),
+            location = seq(-5, 5, 2),
+            scale = seq(1, 5, 1))
+    ),
+    T = list(
+        name = "Student's T",
+        type = "real",
+        nulld = NULL,
+        sampler = "rt",
+        densfun = "dt",
+        cdf = "pt",
+        par = expand.grid(
+            n = seq(10, 100, 10),
+            df = seq(1, 20, 4))
     )
+
 )
 
+gof_test <- function(x, Dnull, Dalt, nsim) {
+    AD <- do.call(ad.test, list(x = x, null = Dnull$cdf, Dalt$par))
+    CvM <- do.call(cvm.test, list(x = x, null = Dnull$cdf, Dalt$par))
+    VS <- do.call(vs.test, list(x = x, null = Dnull$densfun,
+                                param = Dalt$par, simulate.p.value = TRUE))
+    E <- do.call(egofd, list(x = x, null = Dnull$name, par, nsim = nsim_boot))
+}
 
-sim <- function(design, nsim_mc, nsim_boot, n_samp) {
+
+sim <- function(design, nsim_mc, nsim_boot) {
     out <- data.table(null = character(),
                       nullpar = character(),
                       N = numeric(),
@@ -32,25 +61,24 @@ sim <- function(design, nsim_mc, nsim_boot, n_samp) {
 
     ## For each null distribution...
     for (i in seq_along(design)) {
-        D_null <- design[[i]]
-        if (is.null(D_null$null)) next
+        Dnull <- design[[i]]
+        if (is.null(Dnull$null)) next
         ## For each alternative distribution...
         for (j in i:length(design)) {
-            D_alt <- design[[j]]
-            if (D_null$type != D_alt$type) next
+            Dalt <- design[[j]]
+            if (Dnull$type != Dalt$type) next
             ## For each parameter set in each distribution...
-            for (k in seq_len(nrow(D_alt$par))) {
+            for (k in seq_len(nrow(Dalt$par))) {
                 ## For each Monte Carlo Rep...
                 for (l in seq_len(nsim_mc)) {
-                    thispar <- unlist(D_alt$par[k, ])
-                    dat <- do.call(D_alt$sampler, list(n = n_samp, thispar))
-                    test <- egofd(dat, D_null$null, nsim_boot)
+                    thispar <- unlist(Dalt$par[k, ])
+                    dat <- do.call(Dalt$sampler, list(thispar))
                     out <- rbind(out,
                                  data.frame(
-                                     null = paste(D_null$name),
-                                     nullpar = paste(D_null$null$par, collapse = " "),
+                                     null = paste(Dnull$name),
+                                     nullpar = paste(Dnull$null$par, collapse = " "),
                                      N = n_samp,
-                                     alternative = paste(D_alt$name),
+                                     alternative = paste(Dalt$name),
                                      altpar = paste(thispar, collapse = " "),
                                      pval = test$p.value))
                 }
