@@ -137,7 +137,7 @@ sim <- function(design, nsim_mc, nsim_boot) {
     out
 }
 
-out <- sim(design, 3, 10)
+out <- sim(design, 250, 250)
 
 average.pow <- out[, .(KS = mean(KS < 0.1),
                        AD = mean(AD < 0.1),
@@ -151,5 +151,12 @@ average.pow <- melt(average.pow,
                     variable.name = "Test",
                     value.name = "Power")
 
-ggplot(average.pow,
-       aes(x = Sample_Size, y = Power, Group = Test))
+ggplot(average.pow[grepl("Student", Alternative), ],
+       aes(x = as.factor(Sample_size), y = Power, group = Test, color = Test)) +
+    geom_point() +
+    geom_line() +
+    ggtitle(paste("Null: ", average.pow[1, 1]), "Power Versus:") +
+    facet_wrap(vars(Alternative)) +
+    xlab("")
+
+average.pow[, unique(Alternative)]
