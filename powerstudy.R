@@ -1,8 +1,7 @@
-devtools::load_all('~/projects/energyGOF')
+devtools::load_all('~/projects/energyGOF/energyGOF/')
 library(data.table)
 library(goftest)
 library(vsgoftest)
-library(DistributionTest)
 options(error = utils::recover)
 
 design <- list(
