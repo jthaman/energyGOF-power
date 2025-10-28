@@ -58,6 +58,44 @@ design_real <- list(
     )
 )
 
+design_positive <- list(
+    Exponential = list(
+        name = "Exponential",
+        type = "positive",
+        nullp = TRUE,
+        nullpar = c(rate = 1),
+        sampler = "rexp",
+        densfun = "dexp",
+        cdf = "pexp",
+        par = expand.grid(
+            rate = seq(0.5, 3, .5))
+    ),
+    Lognormal = list(
+        name = "Lognormal",
+        type = "positive",
+        nullp = TRUE,
+        nullpar = c(meanlog = 0, sdlog = 1)
+        sampler = "rlnorm",
+        densfun = "dlnorm",
+        cdf = "plnorm",
+        par = expand.grid(
+            meanlog = seq(0.5, 3, .5),
+            sdlog = seq(1, 3, 1))
+    ),
+    ## half-normal
+    ## gamma
+    ## weibull
+    ## inverse gaussian
+    ## chisq
+    ## F
+    ## Pareto
+
+)
+
+design_interval <- list()
+
+design_integer <- list()
+
 gof_test_simple <- function(x, Dnull, nsim_boot) {
     KS <- do.call(ks.test,
                   c(list(x = x,
@@ -80,9 +118,9 @@ gof_test_simple <- function(x, Dnull, nsim_boot) {
     if (Dnull$densfun %in% vsdist) {
         VS <- do.call(vs.test,
                       list(x = x,
-                       densfun = Dnull$densfun,
-                       param = Dnull$nullpar,
-                       simulate.p.value = FALSE))
+                           densfun = Dnull$densfun,
+                           param = Dnull$nullpar,
+                           simulate.p.value = FALSE))
     } else {
         VS <- NA
     }
