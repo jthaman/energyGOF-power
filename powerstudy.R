@@ -2,7 +2,7 @@ devtools::load_all('~/projects/energyGOF/energyGOF/')
 library(data.table)
 library(goftest)
 library(vsgoftest)
-library(DistributionTest)
+library(VGAM) # for dlaplace (must load after vsgoftest)
 options(error = NULL)
 library(ggplot2)
 theme_set(theme_bw(base_size = 16))
@@ -27,9 +27,9 @@ design_real <- list(
         type = "real",
         nullp = TRUE,
         nullpar = c(location = 0, scale = 1),
-        sampler = "",
-        densfun = "",
-        cdf = "",
+        sampler = "rlaplace",
+        densfun = "dlaplace",
+        cdf = "plaplace",
         par = expand.grid(
             location = seq(-2, 2, 2),
             scale = seq(1, 5, 1))
@@ -115,9 +115,9 @@ sim <- function(design, nsim_mc, nsim_boot) {
         if (!Dnull$nullp) next
         ## For each alternative distribution...
         for (j in seq_along(design)) {
-            print(paste("Null:", Design[[i]]$name,
-                        "Alternative:", Design[[j]]$name))
             Dalt <- design[[j]]
+            print(paste("Null:", Dnull$name, ",",
+                        "Alternative:", Dalt$name))
             if (Dnull$type != Dalt$type) next
             ## For each parameter set in each distribution...
             for (k in seq_len(nrow(Dalt$par))) {
@@ -139,10 +139,6 @@ sim <- function(design, nsim_mc, nsim_boot) {
                                                        ")"),
                                          Sample_size = l,
                                          Alternative = Dalt$name,
-                                         ## Alternative = paste0(Dalt$name, "(",
-                                         ##                      paste(thispar,
-                                         ##                            collapse = ","),
-                                         ##                      ")"),
                                          Altpar1 = thispar[1],
                                          Altpar2 = ifelse(is.na(thispar[2]),
                                                           NA,
@@ -157,15 +153,15 @@ sim <- function(design, nsim_mc, nsim_boot) {
             }
             end.time <- Sys.time()
             time.taken <- end.time - start.time
-            print(time.taken, "(", nrow(Dalt$par) * 5 * nsim_mc, "simulations)")
+            print(paste(time.taken, "(", nrow(Dalt$par) * 5 * nsim_mc, "simulations)"))
         }
     }
     out
 }
 
-## out <- sim(design,
-##            nsim_mc = 50,
-##            nsim_boot = 50)
+out <- sim(design_real,
+           nsim_mc = 5,
+           nsim_boot = 5)
 
 saveRDS(out, "out.rds")
 
