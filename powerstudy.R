@@ -1,9 +1,9 @@
-devtools::load_all('~/projects/energyGOF/energyGOF/')
+devtools::load_all('~/projects/energyGOF/')
 library(data.table)
 library(goftest)
 library(vsgoftest)
 library(VGAM) # for dlaplace (must load after vsgoftest)
-options(error = NULL)
+options(error = recover)
 library(ggplot2)
 theme_set(theme_bw(base_size = 16))
 library(RColorBrewer)
@@ -19,8 +19,8 @@ design_real <- list(
         densfun = "dnorm",
         cdf = "pnorm",
         par = expand.grid(
-            mean = seq(-2, 2, 2),
-            sd = seq(1, 5, 1))
+            mean = seq(-1, 1, 1),
+            sd = seq(1, 3, 1))
     ),
     Laplace = list(
         name = "Laplace",
@@ -31,8 +31,8 @@ design_real <- list(
         densfun = "dlaplace",
         cdf = "plaplace",
         par = expand.grid(
-            location = seq(-2, 2, 2),
-            scale = seq(1, 5, 1))
+            location = seq(-1, 1, 1),
+            scale = seq(1, 3, 1))
     ),
     Cauchy = list(
         name = "Cauchy",
@@ -43,8 +43,8 @@ design_real <- list(
         densfun = "dcauchy",
         cdf = "pcauchy",
         par = expand.grid(
-            location = seq(-2, 2, 2),
-            scale = seq(1, 5, 1))
+            location = seq(-1, 1, 1),
+            scale = seq(1, 3, 1))
     ),
     T = list(
         name = "Student's T",
@@ -54,7 +54,7 @@ design_real <- list(
         densfun = "dt",
         cdf = "pt",
         par = expand.grid(
-            df = seq(1, 20, 4))
+            df = seq(1, 20, 5))
     )
 )
 
@@ -89,8 +89,7 @@ design_positive <- list(
     ## chisq
     ## F
     ## Pareto
-
-)
+    )
 
 design_interval <- list()
 
@@ -120,7 +119,7 @@ gof_test_simple <- function(x, Dnull, nsim_boot) {
                       list(x = x,
                            densfun = Dnull$densfun,
                            param = Dnull$nullpar,
-                           simulate.p.value = FALSE))
+                           B = nsim_boot))
     } else {
         VS <- NA
     }
@@ -141,7 +140,9 @@ sim <- function(design, nsim_mc, nsim_boot) {
                       Sample_size = numeric(),
                       Alternative = character(),
                       Altpar1 = numeric(),
+                      Altpar1_name = character(),
                       Altpar2 = numeric(),
+                      Altpar2_name = character(),
                       KS = numeric(),
                       AD = numeric(),
                       CvM = numeric(),
@@ -162,7 +163,7 @@ sim <- function(design, nsim_mc, nsim_boot) {
                 ## For each Monte Carlo Rep...
                 print(paste("k loop:", k, "/", nrow(Dalt$par)))
                 start.time <- Sys.time()
-                for (l in c(5, 10, 15, 20, 30)) {
+                for (l in c(5, 10, 15, 20)) {
                     for (m in seq_len(nsim_mc)) {
                         thispar <- unlist(Dalt$par[k, ])
                         dat <- do.call(Dalt$sampler,
@@ -178,9 +179,13 @@ sim <- function(design, nsim_mc, nsim_boot) {
                                          Sample_size = l,
                                          Alternative = Dalt$name,
                                          Altpar1 = thispar[1],
+                                         Altpar1_name = names(Dalt$par)[1],
                                          Altpar2 = ifelse(is.na(thispar[2]),
                                                           NA,
                                                           thispar[2]),
+                                         Altpar2_name = ifelse(is.na(thispar[2]),
+                                                               NA,
+                                                               names(Dalt$par)[2]),
                                          KS = tests$KS,
                                          AD = tests$AD,
                                          CvM = tests$CvM,
@@ -191,15 +196,15 @@ sim <- function(design, nsim_mc, nsim_boot) {
             }
             end.time <- Sys.time()
             time.taken <- end.time - start.time
-            print(paste(time.taken, "(", nrow(Dalt$par) * 5 * nsim_mc, "simulations)"))
+            print(paste(time.taken, "(", nrow(Dalt$par) * 4 * nsim_mc, "simulations)"))
         }
     }
     out
 }
 
 out <- sim(design_real,
-           nsim_mc = 5,
-           nsim_boot = 5)
+           nsim_mc = 100,
+           nsim_boot = 100)
 
 saveRDS(out, "out.rds")
 
@@ -213,35 +218,37 @@ average.pow <- out[, .(KS = mean(KS < 0.1),
                              Sample_size,
                              Alternative,
                              Altpar1,
-                             Altpar2)]
+                             Altpar1_name,
+                             Altpar2,
+                             Altpar2_name)]
+
+average.pow[, Altpar1_label := paste0(Altpar1_name, ": ", Altpar1)]
+average.pow[, Altpar2_label := paste0(Altpar2_name, ": ", Altpar2)]
 
 average.pow <- melt(average.pow,
                     measure.vars = c("KS", "AD", "CvM", "VS", "E"),
                     variable.name = "Test",
                     value.name = "Power")
 
-## plot_dat <- function(d) {
-##
-##
-## }
+plot_dat <- function(dat, null, alt) {
+    ggplot(dat[grepl(alt, Alternative),
+               ][grepl(null, Null)],
+           aes(x = as.factor(Sample_size), y = Power,
+               group = Test, color = Test)) +
+        geom_line() +
+        ggtitle(paste("Null: ", null),
+                paste("Power Versus:", alt)) +
+        facet_grid(vars(Altpar1_label), vars(Altpar2_label)) +
+        theme(legend.position="top") +
+        xlab("")
+}
 
-ggplot(average.pow[grepl("Student", Alternative),
-                   ][grepl("Normal", Null),],
-       aes(x = as.factor(Sample_size), y = Power,
-           group = Test, color = Test)) +
-    geom_line() +
-    ggtitle(paste("Null: ", average.pow[1, 1]), "Power Versus:") +
-    facet_grid(cols = vars(Altpar1)) +
-    xlab("")
+plot_dat(average.pow, "Normal", "Normal")
+plot_dat(average.pow, "Normal", "Student")
+plot_dat(average.pow, "Normal", "Cauchy")
+plot_dat(average.pow, "Normal", "Laplace")
 
-ggplot(average.pow[grepl("Cauchy", Alternative),
-                   ][grepl("Normal", Null)],
-       aes(x = as.factor(Sample_size), y = Power,
-           group = Test, color = Test)) +
-    geom_line() +
-    ggtitle(paste("Null: ", average.pow[1, 1]),
-            paste("Power Versus:", average.pow[3, 1])) +
-    facet_grid(vars(Altpar1), vars(Altpar2)) +
-    xlab("")
-
-average.pow[, unique(Alternative)]
+plot_dat(average.pow, "Laplace", "Laplace")
+plot_dat(average.pow, "Laplace", "Normal")
+plot_dat(average.pow, "Laplace", "Cauchy")
+plot_dat(average.pow, "Laplace", "Student")
