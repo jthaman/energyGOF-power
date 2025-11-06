@@ -158,7 +158,7 @@ design_positive <- list(
             df1 = seq(1, 5, 1),
             df2 = seq(3, 6, 1))
     )
-    ## Pareto X > scale
+    ## Pareto X > scale... Hmm
     ## Pareto = list(
     ##     name = "Pareto",
     ##     type = "positive",
@@ -175,9 +175,70 @@ design_positive <- list(
     ## )
     )
 
-design_interval <- list()
 
-design_integer <- list()
+
+design_interval <- list(
+    Uniform = list(
+        name = "Uniform",
+        type = "interval",
+        nullp = TRUE,
+        nullpar = c(min = 0, max = 1),
+        sampler = "runif",
+        densfun = "dunif",
+        cdf = "punif",
+        par = expand.grid(
+            min = 0,
+            max = 1)
+    ),
+    Beta = list(
+        name = "Beta",
+        type = "interval",
+        nullp = TRUE,
+        nullpar = c(shape1 = 1, shape2 = 1),
+        sampler = "rbeta",
+        densfun = "dbeta",
+        cdf = "pbeta",
+        par = expand.grid(
+            shape1 = seq(.5, 5, .5),
+            shape2 = seq(.5, 5, .5))))
+
+
+
+design_integer <- list(
+    Geometric = list(
+        name = "Geometric",
+        type = "integer",
+        nullp = TRUE,
+        nullpar = c(prob = 0.5),
+        sampler = "rgeom",
+        densfun = "dgeom",
+        cdf = "pgeom",
+        par = expand.grid(
+            prob = seq(0.1, 0.9, .1))
+    ),
+    Binomial= list(
+        name = "Binomial",
+        type = "integer",
+        nullp = TRUE,
+        nullpar = c(prob = 0.5, k = 5),
+        sampler = "rbinom",
+        densfun = "dbinom",
+        cdf = "pbinom",
+        par = expand.grid(
+            prob = seq(0.1, 0.9, .1),
+            k = seq(1, 10, 2))
+    ),
+    Poisson = list(
+        name = "Poisson",
+        type = "integer",
+        nullp = TRUE,
+        nullpar = c(lambda = 1),
+        sampler = "rpois",
+        densfun = "dpois",
+        cdf = "ppois",
+        par = expand.grid(
+            lambda = seq(.5, 5, .5))))
+
 
 gof_test_simple <- function(x, Dnull, nsim_boot) {
     KS <- do.call(ks.test,
@@ -298,16 +359,16 @@ out_pos <- sim(design_positive,
 ## Alpha = .1
 average.pow <- out_real[, .(KS = mean(KS < 0.1),
                             AD = mean(AD < 0.1),
-                       CvM = mean(CvM < 0.1),
-                       VS = mean(VS < 0.1),
-                       E = mean(E < 0.1)),
-                   by = list(Null,
-                             Sample_size,
-                             Alternative,
-                             Altpar1,
-                             Altpar1_name,
-                             Altpar2,
-                             Altpar2_name)]
+                            CvM = mean(CvM < 0.1),
+                            VS = mean(VS < 0.1),
+                            E = mean(E < 0.1)),
+                        by = list(Null,
+                                  Sample_size,
+                                  Alternative,
+                                  Altpar1,
+                                  Altpar1_name,
+                                  Altpar2,
+                                  Altpar2_name)]
 
 average.pow[, Altpar1_label := paste0(Altpar1_name, ": ", Altpar1)]
 average.pow[, Altpar2_label := paste0(Altpar2_name, ": ", Altpar2)]
