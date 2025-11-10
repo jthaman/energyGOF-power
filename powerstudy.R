@@ -178,18 +178,6 @@ design_positive <- list(
 
 
 design_interval <- list(
-    Uniform = list(
-        name = "Uniform",
-        type = "interval",
-        nullp = TRUE,
-        nullpar = c(min = 0, max = 1),
-        sampler = "runif",
-        densfun = "dunif",
-        cdf = "punif",
-        par = expand.grid(
-            min = 0,
-            max = 1)
-    ),
     Beta = list(
         name = "Beta",
         type = "interval",
@@ -199,8 +187,8 @@ design_interval <- list(
         densfun = "dbeta",
         cdf = "pbeta",
         par = expand.grid(
-            shape1 = seq(.5, 5, .5),
-            shape2 = seq(.5, 5, .5))))
+            shape1 = seq(.5, 2, .5),
+            shape2 = seq(.5, 2, .5))))
 
 
 
@@ -346,19 +334,38 @@ sim <- function(design, nsim_mc, nsim_boot) {
     out
 }
 
+sim_set <- function(design, nsim_mc, nsim_boot) {
+
+    out <- sim(design,
+               nsim_mc = nsim_mc,
+               nsim_boot = nsim_boot)
+    saveRDS(out, paste0("out/out", name(design), ".rds"))
+}
+
 ## out_real <- sim(design_real,
 ##                 nsim_mc = 100,
 ##                 nsim_boot = 100)
 
-out_pos <- sim(design_positive,
-               nsim_mc = 100,
-               nsim_boot = 100)
+## out_pos <- sim(design_positive,
+##                nsim_mc = 100,
+##                nsim_boot = 100)
+
+out_interval <- sim(design_interval,
+                    nsim_mc = 100,
+                    nsim_boot = 100)
+saveRDS(out_pos, "out/out_interval.rds")
 
 ## saveRDS(out_real, "out_real.rds")
+## out_pos <- readRDS("out_pos.rds")
+
+out_integer <- sim(design_integer,
+                   nsim_mc = 100,
+                    nsim_boot = 100)
+saveRDS(out_integer, "out/out_integer.rds")
 
 ## Alpha = .1
-average.pow <- out_real[, .(KS = mean(KS < 0.1),
-                            AD = mean(AD < 0.1),
+average.pow <- out_interval[, .(KS = mean(KS < 0.1),
+                                AD = mean(AD < 0.1),
                             CvM = mean(CvM < 0.1),
                             VS = mean(VS < 0.1),
                             E = mean(E < 0.1)),
@@ -390,6 +397,13 @@ plot_dat <- function(dat, null, alt) {
         theme(legend.position="top") +
         xlab("")
 }
+
+
+plot_dat(average.pow, "Exponential", "Weibull")
+plot_dat(average.pow, "Exponential", "Exponential")
+
+plot_dat(average.pow, "Beta", "Beta")
+
 
 plot_dat(average.pow, "Normal", "Normal")
 plot_dat(average.pow, "Normal", "Student's T")
