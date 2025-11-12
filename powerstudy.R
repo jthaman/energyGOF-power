@@ -4,13 +4,13 @@ library(goftest)
 library(statmod)
 library(vsgoftest)
 library(VGAM) # for dlaplace (must load after vsgoftest)
-options(error = recover)
+options(error = NULL)
 library(ggplot2)
 theme_set(theme_bw(base_size = 16))
 library(RColorBrewer)
 library(progress)
 
-
+### Designs
 design_real <- list(
     ## TODO: Asym Laplace
     Normal = list(
@@ -189,7 +189,6 @@ design_positive <- list(
     ## )
 )
 
-
 design_interval <- list(
     Beta = list(
         name = "Beta",
@@ -202,6 +201,23 @@ design_interval <- list(
         par = expand.grid(
             shape1 = seq(.5, 2, .5),
             shape2 = seq(.5, 2, .5)
+        )
+    )
+)
+
+
+design_binomial <- list(
+    Binomial = list(
+        name = "Binomial",
+        type = "integer",
+        nullp = TRUE,
+        nullpar = c(prob = 0.5, size = 5),
+        sampler = "rbinom",
+        densfun = "dbinom",
+        cdf = "pbinom",
+        par = expand.grid(
+            prob = seq(0.1, 0.9, .1),
+            size = 5
         )
     )
 )
@@ -220,17 +236,16 @@ design_integer <- list(
             prob = seq(0.1, 0.9, .1)
         )
     ),
-    Binomial = list(
-        name = "Binomial",
+    NegativeBinomial = list(
+        name = "Negative Binomial",
         type = "integer",
-        nullp = TRUE,
-        nullpar = c(prob = 0.5, k = 5),
-        sampler = "rbinom",
-        densfun = "dbinom",
-        cdf = "pbinom",
+        nullp = FALSE,
+        sampler = "rnbinom",
+        densfun = "dnbinom",
+        cdf = "pnbinom",
         par = expand.grid(
             prob = seq(0.1, 0.9, .1),
-            k = seq(1, 10, 2)
+            size = seq(1, 10, 2)
         )
     ),
     Poisson = list(
@@ -247,7 +262,7 @@ design_integer <- list(
     )
 )
 
-
+### Sim Function
 gof_test_simple <- function(x, Dnull, nsim_boot) {
     KS <- do.call(
         ks.test,
@@ -401,64 +416,66 @@ sim <- function(design, nsim_mc, nsim_boot) {
     out
 }
 
-sim_set <- function(design, nsim_mc, nsim_boot) {
-    out <- sim(design,
-               nsim_mc = nsim_mc,
-               nsim_boot = nsim_boot
-               )
-    saveRDS(out, paste0("out/out", name(design), ".rds"))
+### Sim Function
+
+sim_set <- function(design, nsim_mc, nsim_boot, rerun = FALSE) {
+    fname <- paste0("out/out_", deparse(substitute(design)), ".rds")
+    if (rerun) {
+        out <- sim(design,
+                   nsim_mc = nsim_mc,
+                   nsim_boot = nsim_boot
+                   )
+        saveRDS(out, fname)
+    } else {
+        if (file.exists(fname)) {
+            out <- readRDS(fname)
+        } else {
+            out <- sim(design,
+                       nsim_mc = nsim_mc,
+                       nsim_boot = nsim_boot
+                       )
+            saveRDS(out, fname)
+        }
+    }
+    out
 }
 
-## out_real <- sim(design_real,
-##                 nsim_mc = 100,
-##                 nsim_boot = 100)
 
-## out_pos <- sim(design_positive,
-##                nsim_mc = 100,
-##                nsim_boot = 100)
+out_bin <- sim_set(design_binomial, 100, 100, TRUE)
 
-out_interval <- sim(design_interval,
-                    nsim_mc = 100,
-                    nsim_boot = 100
-                    )
-saveRDS(out_pos, "out/out_interval.rds")
-
-## saveRDS(out_real, "out_real.rds")
-## out_pos <- readRDS("out_pos.rds")
-
-out_integer <- sim(design_integer,
-                   nsim_mc = 100,
-                   nsim_boot = 100
-                   )
-saveRDS(out_integer, "out/out_integer.rds")
+out_integer <- sim_set(design_integer, 100, 100, TRUE)
 
 ## Alpha = .1
-average.pow <- out_interval[, .(
-    KS = mean(KS < 0.1),
-    AD = mean(AD < 0.1),
-    CvM = mean(CvM < 0.1),
-    VS = mean(VS < 0.1),
-    E = mean(E < 0.1)
-),
-by = list(
-    Null,
-    Sample_size,
-    Alternative,
-    Altpar1,
-    Altpar1_name,
-    Altpar2,
-    Altpar2_name
-)
-]
+avg_pow <- function(out) {
+    average.pow <- out[, .(
+        KS = mean(KS < 0.1),
+        AD = mean(AD < 0.1),
+        CvM = mean(CvM < 0.1),
+        VS = mean(VS < 0.1),
+        E = mean(E < 0.1)
+    ),
+    by = list(
+        Null,
+        Sample_size,
+        Alternative,
+        Altpar1,
+        Altpar1_name,
+        Altpar2,
+        Altpar2_name
+    )
+    ]
+    average.pow[, Altpar1_label := paste0(Altpar1_name, ": ", Altpar1)]
+    average.pow[, Altpar2_label := paste0(Altpar2_name, ": ", Altpar2)]
+    average.pow <- melt(average.pow,
+        measure.vars = c("KS", "AD", "CvM", "VS", "E"),
+        variable.name = "Test",
+        value.name = "Power"
+    )
+    average.pow
+}
 
-average.pow[, Altpar1_label := paste0(Altpar1_name, ": ", Altpar1)]
-average.pow[, Altpar2_label := paste0(Altpar2_name, ": ", Altpar2)]
-
-average.pow <- melt(average.pow,
-                    measure.vars = c("KS", "AD", "CvM", "VS", "E"),
-                    variable.name = "Test",
-                    value.name = "Power"
-                    )
+avg_pow_bin <- avg_pow(out_bin)
+avg_pow_integer <- avg_pow(out_integer)
 
 plot_dat <- function(dat, null, alt) {
     ggplot(
@@ -478,6 +495,7 @@ plot_dat <- function(dat, null, alt) {
         xlab("")
 }
 
+plot_dat(avg_pow_bin, "Binomial", "Binomial")
 
 plot_dat(average.pow, "Exponential", "Weibull")
 plot_dat(average.pow, "Exponential", "Exponential")
