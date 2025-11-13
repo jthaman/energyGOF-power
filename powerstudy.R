@@ -461,12 +461,14 @@ sim_set <- function(design, nsim_mc, nsim_boot, rerun = FALSE) {
   out
 }
 ## TODO: Add SEs to pows
+nsim_mc <- 200
+nsim_boot <- 100
 
-out_bin <- sim_set(design_binomial, 100, 100, TRUE)
-out_integer <- sim_set(design_integer, 100, 100, TRUE)
-out_pos <- sim_set(design_positive, 100, 100, FALSE)
-out_interval <- sim_set(design_interval, 100, 100, FALSE)
-out_real <- sim_set(design_real, 100, 100, FALSE)
+out_bin <- sim_set(design_binomial, nsim_mc, nsim_boot, TRUE)
+out_integer <- sim_set(design_integer, nsim_mc, nsim_boot, TRUE)
+out_pos <- sim_set(design_positive, nsim_mc, nsim_boot, TRUE)
+out_interval <- sim_set(design_interval, nsim_mc, nsim_boot, TRUE)
+out_real <- sim_set(design_real, nsim_mc, nsim_boot, TRUE)
 
 ## Alpha = .1
 avg_pow <- function(out) {
@@ -505,6 +507,8 @@ avg_pow_real <- avg_pow(out_real)
 avg_pow_interval <- avg_pow(out_interval)
 avg_pow_pos <- avg_pow(out_pos)
 
+
+### Make Plots
 plot_dat <- function(dat, null, alt) {
   ggplot(
     dat[Null == null, ][Alternative == alt, ],
@@ -516,9 +520,13 @@ plot_dat <- function(dat, null, alt) {
     )
   ) +
     geom_line() +
+    geom_ribbon(aes(
+      ymin = Power - 2 * sqrt(Power / (1 - Power) / nsim_mc),
+      ymax = Power + 2 * sqrt(Power / (1 - Power) / nsim_mc)
+    )) +
     ggtitle(
-      paste("Null: ", null),
-      paste("Power Versus:", alt)
+      paste("Testing for Distribution: ", null),
+      paste("Power Versus Data Generating Process:", alt)
     ) +
     facet_grid(vars(Altpar2_label), vars(Altpar1_label)) +
     theme(legend.position = "top") +
