@@ -264,40 +264,47 @@ design_integer <- list(
 
 ### Sim Function
 gof_test_simple <- function(x, Dnull, nsim_boot) {
-  KS <- do.call(
-    ks.test,
-    c(
-      list(
-        x = x,
-        y = Dnull$cdf
-      ),
-      Dnull$nullpar
+  discrete_dist <- c("ppois", "pbinom", "pnbinom", "pgeom")
+  if (!(Dnull$cdf %in% discrete_dist)) {
+    KS <- do.call(
+      ks.test,
+      c(
+        list(
+          x = x,
+          y = Dnull$cdf
+        ),
+        Dnull$nullpar
+      )
     )
-  )
-  AD <- do.call(
-    ad.test,
-    c(
-      list(
-        x = x,
-        null = Dnull$cdf,
-        estimated = FALSE,
-        nullname = Dnull$name
-      ),
-      Dnull$nullpar
+    AD <- do.call(
+      ad.test,
+      c(
+        list(
+          x = x,
+          null = Dnull$cdf,
+          estimated = FALSE,
+          nullname = Dnull$name
+        ),
+        Dnull$nullpar
+      )
     )
-  )
-  CvM <- do.call(
-    cvm.test,
-    c(
-      list(
-        x = x,
-        null = Dnull$cdf,
-        estimated = FALSE,
-        nullname = Dnull$name
-      ),
-      Dnull$nullpar
+    CvM <- do.call(
+      cvm.test,
+      c(
+        list(
+          x = x,
+          null = Dnull$cdf,
+          estimated = FALSE,
+          nullname = Dnull$name
+        ),
+        Dnull$nullpar
+      )
     )
-  )
+  } else {
+    KS <- NA
+    AD <- NA
+    CvM <- NA
+  }
   vsdist <- c(
     "dnorm",
     "dunif",
@@ -333,11 +340,10 @@ gof_test_simple <- function(x, Dnull, nsim_boot) {
       Dnull$nullpar
     )
   )
-
   list(
-    KS = KS$p.value,
-    AD = AD$p.value,
-    CvM = CvM$p.value,
+    KS = ifelse(is.na(KS), NA, KS$p.value),
+    AD = ifelse(is.na(AD), NA, AD$p.value),
+    CvM = ifelse(is.na(CvM), NA, CvM$p.value),
     VS = ifelse(is.na(VS), NA, VS$p.value),
     E = E$p.value
   )
@@ -456,8 +462,8 @@ sim_set <- function(design, nsim_mc, nsim_boot, rerun = FALSE) {
 }
 ## TODO: Add SEs to pows
 
-out_bin <- sim_set(design_binomial, 100, 100, FALSE)
-out_integer <- sim_set(design_integer, 100, 100, FALSE)
+out_bin <- sim_set(design_binomial, 100, 100, TRUE)
+out_integer <- sim_set(design_integer, 100, 100, TRUE)
 out_pos <- sim_set(design_positive, 100, 100, FALSE)
 out_interval <- sim_set(design_interval, 100, 100, FALSE)
 out_real <- sim_set(design_real, 100, 100, FALSE)
@@ -465,23 +471,23 @@ out_real <- sim_set(design_real, 100, 100, FALSE)
 ## Alpha = .1
 avg_pow <- function(out) {
   average.pow <- out[,
-                     .(
-                       KS = mean(KS < 0.1),
-                       AD = mean(AD < 0.1),
-                       CvM = mean(CvM < 0.1),
-                       VS = mean(VS < 0.1),
-                       E = mean(E < 0.1)
-                     ),
-                     by = list(
-                       Null,
-                       Sample_size,
-                       Alternative,
-                       Altpar1,
-                       Altpar1_name,
-                       Altpar2,
-                       Altpar2_name
-                     )
-                     ]
+    .(
+      KS = mean(KS < 0.1),
+      AD = mean(AD < 0.1),
+      CvM = mean(CvM < 0.1),
+      VS = mean(VS < 0.1),
+      E = mean(E < 0.1)
+    ),
+    by = list(
+      Null,
+      Sample_size,
+      Alternative,
+      Altpar1,
+      Altpar1_name,
+      Altpar2,
+      Altpar2_name
+    )
+  ]
   average.pow[, Altpar1_label := paste0(Altpar1_name, ": ", Altpar1)]
   average.pow[, Altpar2_label := paste0(Altpar2_name, ": ", Altpar2)]
   average.pow <- melt(
@@ -495,10 +501,13 @@ avg_pow <- function(out) {
 
 avg_pow_bin <- avg_pow(out_bin)
 avg_pow_integer <- avg_pow(out_integer)
+avg_pow_real <- avg_pow(out_real)
+avg_pow_interval <- avg_pow(out_interval)
+avg_pow_pos <- avg_pow(out_pos)
 
 plot_dat <- function(dat, null, alt) {
   ggplot(
-    dat[grepl(alt, Alternative), ][grepl(null, Null)],
+    dat[Null == null, ][Alternative == alt, ],
     aes(
       x = as.factor(Sample_size),
       y = Power,
@@ -511,25 +520,39 @@ plot_dat <- function(dat, null, alt) {
       paste("Null: ", null),
       paste("Power Versus:", alt)
     ) +
-    facet_grid(vars(Altpar1_label), vars(Altpar2_label)) +
+    facet_grid(vars(Altpar2_label), vars(Altpar1_label)) +
     theme(legend.position = "top") +
     xlab("")
 }
 
-plot_dat(avg_pow_bin, "Binomial", "Binomial")
 
-plot_dat(average.pow, "Exponential", "Weibull")
-plot_dat(average.pow, "Exponential", "Exponential")
+make_plots <- function(powdat) {
+  Nulls <- powdat[, unique(Null)]
+  Alts <- powdat[, unique(Alternative)]
+  for (i in Nulls) {
+    for (j in Alts) {
+      p <- plot_dat(powdat, i, j)
+      ggsave(
+        paste0(
+          "img/",
+          deparse(substitute(powdat)),
+          "/power",
+          "_",
+          i,
+          "_",
+          j,
+          ".png"
+        ),
+        p,
+        width = 16,
+        height = 10
+      )
+    }
+  }
+}
 
-plot_dat(average.pow, "Beta", "Beta")
-
-
-plot_dat(average.pow, "Normal", "Normal")
-plot_dat(average.pow, "Normal", "Student's T")
-plot_dat(average.pow, "Normal", "Cauchy")
-plot_dat(average.pow, "Normal", "Laplace")
-
-plot_dat(average.pow, "Laplace", "Laplace")
-plot_dat(average.pow, "Laplace", "Normal")
-plot_dat(average.pow, "Laplace", "Cauchy")
-plot_dat(average.pow, "Laplace", "Student's T")
+make_plots(avg_pow_integer)
+make_plots(avg_pow_bin)
+make_plots(avg_pow_real)
+make_plots(avg_pow_pos)
+make_plots(avg_pow_interval)
