@@ -461,15 +461,18 @@ sim_set <- function(design, nsim_mc, nsim_boot, rerun = FALSE) {
   out
 }
 ## TODO: Add SEs to pows
-nsim_mc <- 200
+nsim_mc <- 100
 nsim_boot <- 100
 
-out_bin <- sim_set(design_binomial, nsim_mc, nsim_boot, TRUE)
-out_integer <- sim_set(design_integer, nsim_mc, nsim_boot, TRUE)
-out_pos <- sim_set(design_positive, nsim_mc, nsim_boot, TRUE)
-out_interval <- sim_set(design_interval, nsim_mc, nsim_boot, TRUE)
-out_real <- sim_set(design_real, nsim_mc, nsim_boot, TRUE)
+### Run Simulations
 
+out_bin <- sim_set(design_binomial, nsim_mc, nsim_boot, F)
+out_integer <- sim_set(design_integer, nsim_mc, nsim_boot, T)
+out_pos <- sim_set(design_positive, nsim_mc, nsim_boot, F)
+out_interval <- sim_set(design_interval, nsim_mc, nsim_boot, F)
+out_real <- sim_set(design_real, nsim_mc, nsim_boot, F)
+
+### Create Plots
 ## Alpha = .1
 avg_pow <- function(out) {
   average.pow <- out[,
@@ -520,17 +523,25 @@ plot_dat <- function(dat, null, alt) {
     )
   ) +
     geom_line() +
-    geom_ribbon(aes(
-      ymin = Power - 2 * sqrt(Power / (1 - Power) / nsim_mc),
-      ymax = Power + 2 * sqrt(Power / (1 - Power) / nsim_mc)
-    )) +
+    geom_ribbon(
+      aes(
+        ymin = Power - 2 * sqrt(Power * (1 - Power) / nsim_mc),
+        ymax = Power + 2 * sqrt(Power * (1 - Power) / nsim_mc),
+        fill = Test,
+      ),
+      alpha = 0.1,
+      color = NA
+    ) +
     ggtitle(
       paste("Testing for Distribution: ", null),
       paste("Power Versus Data Generating Process:", alt)
     ) +
     facet_grid(vars(Altpar2_label), vars(Altpar1_label)) +
     theme(legend.position = "top") +
-    xlab("")
+    xlab("") +
+    labs(
+      caption = "Margin of error = Power +/- 2 * MCSE, Significance Level (alpha) = 0.1"
+    )
 }
 
 
