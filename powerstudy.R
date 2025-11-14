@@ -460,7 +460,6 @@ sim_set <- function(design, nsim_mc, nsim_boot, rerun = FALSE) {
   }
   out
 }
-## TODO: Add SEs to pows
 nsim_mc <- 100
 nsim_boot <- 100
 
@@ -540,7 +539,13 @@ plot_dat <- function(dat, null, alt) {
     theme(legend.position = "top") +
     xlab("") +
     labs(
-      caption = "Margin of error = Power +/- 2 * MCSE, Significance Level (alpha) = 0.1"
+      caption = paste(
+        "Margin of error = Power +/- 2 * MCSE,",
+        "Significance Level (alpha) = 0.1,",
+        "#MC runs =",
+        nsim_mc,
+        "."
+      )
     )
 }
 
